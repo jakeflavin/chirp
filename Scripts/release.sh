@@ -31,15 +31,29 @@ rm -rf $out && mkdir -p $out
 
 echo "==> Building Chirp $version ($build), channel: ${channel:-stable}"
 Scripts/bootstrap.sh
+# Start from clean products: an incremental build can keep an old copy of a nested tool with an old signature.
+rm -rf $derived/Build/Products $derived/Build/Intermediates.noindex
 xcodebuild -project Chirp.xcodeproj -scheme Chirp -configuration Release \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath $derived \
   -skipMacroValidation -skipPackagePluginValidation \
   MARKETING_VERSION=$version CURRENT_PROJECT_VERSION=$build CHIRP_CHANNEL=$channel \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" DEVELOPMENT_TEAM=$APPLE_TEAM_ID \
+  CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   OTHER_CODE_SIGN_FLAGS="--timestamp${SIGNING_KEYCHAIN:+ --keychain $SIGNING_KEYCHAIN}" \
   build | grep -E "error:|warning: .*Sign|BUILD (SUCCEEDED|FAILED)" || true
 app=$derived/Build/Products/Release/Chirp.app
 [[ -d $app ]] || { echo "The build failed."; exit 1; }
+
+# A plain xcodebuild build leaves Sparkle's helpers with Sparkle's own signature and no timestamp, which the notary
+# service rejects. Re-sign them inside out with our identity, then the framework, then the app around them.
+sign=(codesign --force --sign "$identity" --timestamp --options runtime)
+[[ -n ${SIGNING_KEYCHAIN:-} ]] && sign+=(--keychain $SIGNING_KEYCHAIN)
+sparkle=$app/Contents/Frameworks/Sparkle.framework/Versions/B
+for item in $sparkle/XPCServices/Installer.xpc $sparkle/XPCServices/Downloader.xpc $sparkle/Autoupdate $sparkle/Updater.app; do
+  if [[ -e $item ]]; then $sign --preserve-metadata=entitlements $item; fi
+done
+$sign $app/Contents/Frameworks/Sparkle.framework
+$sign --preserve-metadata=entitlements,requirements,flags $app
 codesign --verify --deep --strict $app
 /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' $app/Contents/Info.plist | grep -q . || { echo "The update key is missing from the build."; exit 1; }
 

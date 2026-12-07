@@ -4,6 +4,10 @@ All notable changes to Chirp. Versions follow [Semantic Versioning](https://semv
 
 ## [Unreleased]
 
+## [0.3.2]
+
+- Signed with a Developer ID and notarized by Apple, so macOS opens Chirp without the Open Anyway step. macOS may ask once more for the microphone and Accessibility.
+
 ## [0.3.1]
 
 - Fixed: with the extra actions after More clicked open, the perch stayed too wide while dictating, with a long empty gap.
