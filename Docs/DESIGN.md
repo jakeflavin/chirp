@@ -89,8 +89,10 @@ tucked perch back.
 | `reading` | Playback controls |
 | `preparing` | "Getting the voice ready" |
 
-Busy states use exactly the resting bar's footprint (`PerchStyle.busySize`), so starting or ending a job
-never changes the perch's size, corner or place.
+Busy states use the resting bar's footprint (`PerchStyle.busySize`): the bar with five actions, never
+the extended area, so starting or ending a job doesn't change the perch's size, corner or place. A busy
+bar whose controls need more room (reading aloud with Summarize) grows to fit them rather than cut the
+last one off.
 
 ### How it grows
 
