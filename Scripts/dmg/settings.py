@@ -9,7 +9,7 @@ format = "ULFO"
 filesystem = "APFS"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-hide_extensions = [os.path.basename(app)]
+# No hide_extensions: it adds an extended attribute to the app that fails strict signature checks after notarization.
 icon = os.path.join(here, "VolumeIcon.icns")
 
 background = os.path.join(here, "background.tiff")
