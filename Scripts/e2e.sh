@@ -61,10 +61,10 @@ dictation_idle() { for i in $(seq 1 ${1:-120}); do state; [ "$(value "d['dictati
 check_file() { for i in $(seq 1 ${CHECK_WAIT:-10}); do [ -s "$2" ] && break; sleep 1; done; if [ -s "$2" ]; then pass=$((pass+1)); echo "ok    $1"; else fail=$((fail+1)); echo "FAIL  $1"; fi; }
 dictate() { cmd "dictate?target=${1:-inApp}${2}"; sleep 1.5; cmd stop; sleep 1; dictation_idle 120; }
 
-# ONLY=speak|record|notes|write|read|documents|remember|home limits the run to one section.
+# ONLY=speak|record|notes|write|read|documents|remember|home|summaries|agents limits the run to one section.
 case "$ONLY" in
-  ""|speak|record|notes|write|read|documents|remember|home|summaries) ;;
-  *) echo "ONLY must be one of speak, record, notes, write, read, documents, remember, home, summaries (got: $ONLY)"; exit 2 ;;
+  ""|speak|record|notes|write|read|documents|remember|home|summaries|agents) ;;
+  *) echo "ONLY must be one of speak, record, notes, write, read, documents, remember, home, summaries, agents (got: $ONLY)"; exit 2 ;;
 esac
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 
@@ -878,6 +878,77 @@ check_file "the log says the checker is not there" "$TMP/nochecker.log"
 check "said once, no checker step" "open('$TMP/nochecker.log').read().count('sentence checker not found') == 1 and 'checker: ' not in open('$TMP/nochecker.log').read()"
 cmd "drop-do?what=close"; sleep 1
 fi
+fi
+
+if want agents; then
+echo "== Agents: an MCP client through chirp-mcp, approval on the perch, kinds, writes with Undo, jobs"
+AGENTDIR=$TMP/agents; mkdir -p $AGENTDIR
+RELAY="$APP/Contents/MacOS/chirp-mcp"
+OUT=$TMP/mcp.jsonl
+# mcp <name> '<JSON list of [method, params]>': runs the pretend agent, its answers in $TMP/<name>.jsonl.
+mcp() { node $ROOT/Scripts/mcp-check.mjs "$RELAY" "$AGENTDIR" "$2" > $TMP/$1.jsonl 2>/dev/null; }
+# The n-th answer (0 is initialize) of a run, as a python value.
+answer() { python3 -c "import json,sys; print(json.loads(open('$TMP/$1.jsonl').read().splitlines()[$2]))" 2>/dev/null; }
+launch --feed-audio $ROOT/Fixtures/meeting-me.wav --feed-system-audio $ROOT/Fixtures/meeting-them.wav --data-dir $AGENTDIR
+waitfor '"transcription" : "loaded' 120
+cmd "meeting-start?title=Launch%20review"; sleep 4; cmd meeting-stop; sleep 3
+for i in $(seq 1 100); do state; [ "$(value "d['meeting']['phase'] == 'idle' and not d['meeting']['writing']")" = "True" ] && break; sleep 2; done
+check_file "chirp-mcp is inside the app" "$RELAY"
+mcp off '[["tools/list", {}]]'
+check "with agents off, the agent is told where to switch them on" "'Settings › Agents' in str(json.loads(open('$TMP/off.jsonl').read().splitlines()[0]))"
+cmd "agents?on=1&wait=30&forget=1"; sleep 1
+check "switched on, Chirp listens on a socket in its data folder" "d['agents']['on'] and d['agents']['socket'].endswith('/agents/agent.sock')"
+mcp list '[["tools/list", {}]]'
+check "the agent sees the tools, with none for a switched-off feature yet" "len(json.loads(open('$TMP/list.jsonl').read().splitlines()[1])['result']['tools']) >= 20"
+# The first call asks the person on the perch.
+mcp first '[["tools/call", {"name": "search", "arguments": {"query": "budget"}}]]' &
+FIRST=$!
+waitval "d['agents']['question'] != ''" 20
+check "the first call asks on the perch" "d['agents']['question'].startswith('chirp-e2e')"
+cmd "agent-answer?allow=1"; wait $FIRST
+check "allowed, search finds the meeting" "json.loads(open('$TMP/first.jsonl').read().splitlines()[1])['result']['structuredContent']['results'][0]['title'] == 'Launch review'"
+check "the agent is remembered, and the search is in the activity list without its words" "d['agents']['approvals'] == ['chirp-e2e'] and d['agents']['activity'][0].startswith('search: 1 result') and 'budget' not in str(d['agents']['activity'])"
+ID=$(python3 -c "import json; print(json.loads(open('$TMP/first.jsonl').read().splitlines()[1])['result']['structuredContent']['results'][0]['id'])")
+mcp read "[[\"tools/call\", {\"name\": \"get_item\", \"arguments\": {\"id\": $ID}}], [\"tools/call\", {\"name\": \"get_transcript\", \"arguments\": {\"id\": $ID}}], [\"tools/call\", {\"name\": \"list_items\", \"arguments\": {}}], [\"tools/call\", {\"name\": \"get_status\", \"arguments\": {}}]]"
+check "get_item gives the meeting with its transcript, asking nothing again" "'budget' in json.loads(open('$TMP/read.jsonl').read().splitlines()[1])['result']['structuredContent']['transcript'].lower() and d['agents']['question'] == ''"
+check "get_transcript gives lines with speakers and times" "len(json.loads(open('$TMP/read.jsonl').read().splitlines()[2])['result']['structuredContent']['lines']) >= 2"
+check "list_items lists it" "json.loads(open('$TMP/read.jsonl').read().splitlines()[3])['result']['structuredContent']['items'][0]['kind'] == 'meeting'"
+check "get_status says it is idle and what is shared" "json.loads(open('$TMP/read.jsonl').read().splitlines()[4])['result']['structuredContent']['doing'] == 'idle'"
+# A kind that is not shared cannot be seen, and is not hinted at.
+cmd "agents?kinds=notes,documents"; sleep 1
+mcp hidden "[[\"tools/call\", {\"name\": \"search\", \"arguments\": {\"query\": \"budget\"}}], [\"tools/call\", {\"name\": \"get_item\", \"arguments\": {\"id\": $ID}}]]"
+check "with meetings not shared, search finds nothing" "json.loads(open('$TMP/hidden.jsonl').read().splitlines()[1])['result']['structuredContent']['count'] == 0"
+check "and the meeting reads as not there" "'no item with that id' in json.loads(open('$TMP/hidden.jsonl').read().splitlines()[2])['result']['content'][0]['text']"
+cmd "agents?kinds=meetings,notes,documents"; sleep 1
+# Writing, and taking it back.
+mcp write '[["tools/call", {"name": "create_note", "arguments": {"markdown": "# Follow-ups\n\n- [ ] Send the copy"}}], ["tools/call", {"name": "list_items", "arguments": {"kinds": ["notes"]}}]]'
+check "an agent makes a note" "json.loads(open('$TMP/write.jsonl').read().splitlines()[2])['result']['structuredContent']['items'][0]['title'] == 'Follow-ups'"
+cmd "agent-undo"; sleep 1
+mcp undone '[["tools/call", {"name": "list_items", "arguments": {"kinds": ["notes"]}}]]'
+check "Undo in Settings takes the note away" "json.loads(open('$TMP/undone.jsonl').read().splitlines()[1])['result']['structuredContent']['count'] == 0"
+# A file transcribed by Chirp's own model, not kept.
+mcp transcribe "[[\"tools/call\", {\"name\": \"transcribe_file\", \"arguments\": {\"path\": \"$ROOT/Fixtures/dictation1.wav\"}, \"_meta\": {\"progressToken\": \"t1\"}}], [\"tools/call\", {\"name\": \"list_items\", \"arguments\": {\"kinds\": [\"documents\"]}}]]"
+check "transcribe_file sends progress, then the words with times" "[json.loads(l) for l in open('$TMP/transcribe.jsonl')][1]['method'] == 'notifications/progress' and 'Friday' in [m for m in map(json.loads, open('$TMP/transcribe.jsonl')) if m.get('id') == 2][0]['result']['structuredContent']['transcript']"
+check "and keeps nothing when not asked to" "json.loads(open('$TMP/transcribe.jsonl').read().splitlines()[-1])['result']['structuredContent']['count'] == 0"
+# Writing checks run on text the agent gives; a word goes into the dictionary; an item is pinned.
+mcp tools3 "[[\"tools/call\", {\"name\": \"check_writing\", \"arguments\": {\"text\": \"I recieved the plan and it look good.\"}}], [\"tools/call\", {\"name\": \"add_dictionary_word\", \"arguments\": {\"word\": \"Anneliese\"}}], [\"tools/call\", {\"name\": \"file_item\", \"arguments\": {\"id\": $ID, \"starred\": true}}], [\"tools/call\", {\"name\": \"list_items\", \"arguments\": {\"starred\": true}}]]"
+check "check_writing finds the misspelling and offers the fix" "any(i['text'] == 'recieved' and 'received' in i['suggestions'] for i in json.loads(open('$TMP/tools3.jsonl').read().splitlines()[1])['result']['structuredContent']['issues'])"
+check "add_dictionary_word adds the name" "json.loads(open('$TMP/tools3.jsonl').read().splitlines()[2])['result']['structuredContent']['word'] == 'Anneliese'"
+check "file_item pins the meeting" "json.loads(open('$TMP/tools3.jsonl').read().splitlines()[4])['result']['structuredContent']['count'] == 1"
+# Asking each time for the microphone: no means no.
+mcp live '[["tools/call", {"name": "start_recording", "arguments": {"kind": "voiceNote"}}]]' &
+LIVE=$!
+waitval "'start recording' in d['agents']['question'] or d['agents']['question'] != ''" 20
+cmd "agent-answer?allow=0"; wait $LIVE
+check "start_recording asks each time, and Don't Allow is respected" "json.loads(open('$TMP/live.jsonl').read().splitlines()[1])['result']['isError'] and d['meeting']['phase'] == 'idle'"
+# A feature switched off takes its tools away at once.
+cmd "features?summarize=0"; sleep 1
+mcp nosum '[["tools/list", {}], ["tools/call", {"name": "summarize", "arguments": {"source": {"text": "Hello."}}}]]'
+check "with Summarize off, summarize is not offered and refuses" "not any(t['name'] == 'summarize' for t in json.loads(open('$TMP/nosum.jsonl').read().splitlines()[1])['result']['tools']) and 'error' in json.loads(open('$TMP/nosum.jsonl').read().splitlines()[2])"
+cmd "features?summarize=1"; sleep 1
+cmd "agents?on=0"; sleep 1
+mcp offagain '[["tools/list", {}]]'
+check "switched off again, nothing answers but the message" "'Settings › Agents' in open('$TMP/offagain.jsonl').read()"
 fi
 
 stop_running

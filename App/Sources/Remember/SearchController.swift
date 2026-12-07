@@ -184,6 +184,14 @@ final class SearchController {
         return SemanticSearch.fuse(keyword: keyword, semantic: semantic, items: items, limit: limit)
     }
 
+    /// A search for an agent: keyword and meaning together, as the Library's, without touching what the
+    /// Library's search field shows. Only items of `kinds` come back.
+    func find(_ q: String, kinds: [ItemKind], limit: Int) async -> [SemanticSearch.Result] {
+        guard !kinds.isEmpty, !q.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        let keyword = (try? library.search(q, kinds: kinds, limit: 40)) ?? []
+        return await find(q, limit: limit, keyword: keyword, filter: kinds)
+    }
+
     /// Counts again how many items still need reading for search by meaning.
     func refreshPending() { pendingIndex = (try? library.countItemsNeedingChunks()) ?? 0 }
 }

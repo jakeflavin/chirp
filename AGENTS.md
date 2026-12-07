@@ -30,6 +30,7 @@ A native Mac app (Swift, SwiftUI, AppKit) that helps with your own words: Dictat
 | The database, migrations, files on disk | [Docs/DATA-MODEL.md](Docs/DATA-MODEL.md) |
 | Models: adding, swapping, loading, memory | [Docs/MODELS.md](Docs/MODELS.md) |
 | Network calls or permissions | [Docs/PRIVACY.md](Docs/PRIVACY.md) |
+| The MCP server for AI agents (`App/Sources/Agents/`, `MCPRelay/`) | [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) (Agents) and [Docs/PRIVACY.md](Docs/PRIVACY.md) (Agents you allow) |
 | Building, running a test copy, debug links | [Docs/DEVELOPMENT.md](Docs/DEVELOPMENT.md) |
 | Tests and fixtures | [Docs/TESTING.md](Docs/TESTING.md) |
 | Versions, channels, CI releases | [Docs/RELEASING.md](Docs/RELEASING.md) |
@@ -44,6 +45,7 @@ Packages/
   ChirpML/      model runtimes and the helper processes
   TranscribeCpp/ the speech engine's Swift bindings
 Rust/           the Harper grammar checker, built into a static library
+MCPRelay/       chirp-mcp, the relay AI agents start to reach Chirp's MCP server
 Config/         build settings: versions, beta channel, signing
 Fixtures/       test inputs (see Fixtures/README.md)
 Scripts/        bootstrap, Harper build, end-to-end checks, release

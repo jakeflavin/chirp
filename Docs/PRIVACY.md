@@ -85,6 +85,21 @@ Neither exists in the code yet. This table will be updated when they land.
 - Send analytics, usage counts, crash reports or device identifiers.
 - Call any language model or speech service in the cloud.
 
+## Agents you allow
+
+Settings › Agents lets AI agents on this Mac (Claude Code, Claude Desktop and others) use Chirp through a
+local MCP server. It is **off** until you turn it on. When it's on:
+
+- Only agents running as you, on this Mac, can connect. There is no network port: Chirp listens on a file
+  (`agent.sock`) only your user can open.
+- Each agent asks once, on the perch, before it can use Chirp. Recording and reading aloud ask every time.
+- Agents see only the kinds you share (meetings, notes, documents; dictations only if you switch them on).
+- **What an agent reads may leave your Mac through that agent.** Most agents send what their tools return to
+  their own AI service. That is the agent's network use, not Chirp's, and it's your choice to allow it.
+- Chirp itself makes no new network calls for agents. Agents can't make Chirp fetch links.
+- The activity list in Settings › Agents shows which agent used which tool and counts, never what was searched
+  for or returned. It is kept for 30 days in `agents.json` in Chirp's data folder.
+
 ## Permissions
 
 Chirp asks for each permission when a feature first needs it, and in onboarding. You can change any
@@ -130,6 +145,8 @@ Notes:
 | Voice detection and speaker labelling | `~/Library/Application Support/FluidAudio/Models/` |
 | Preferences (feature switches, model choices, window and perch options) | `~/Library/Preferences/<bundle id>.plist` |
 | Log (no content; replaced when it passes 1 MB) | `~/Library/Logs/Chirp/chirp.log` |
+| Allowed agents and the agents' activity list (counts only) | `~/Library/Application Support/Chirp/agents.json` |
+| The agents' socket, only while Agents is on | `~/Library/Application Support/Chirp/agent.sock` |
 | Files being imported, link audio being transcribed | The system temporary folder (`chirp-import-*`), deleted when done or at next launch |
 
 Settings › General › Danger zone has **Delete my library** (every item, its audio and files, and folders;

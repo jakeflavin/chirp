@@ -7,7 +7,7 @@ import SwiftUI
 /// The tabs of Settings, one per feature, in the order they are shown.
 enum SettingsTab: String, CaseIterable, Identifiable {
     /// `meetings` is the tab that was "Recording" before Meetings and Notes were split.
-    case general, perch, dictation, meetings, notes, reading, writing, models, shortcuts
+    case general, perch, dictation, meetings, notes, reading, writing, models, shortcuts, agents
 
     var id: String { rawValue }
 
@@ -22,6 +22,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .writing: "Writing"
         case .models: "Models"
         case .shortcuts: "Shortcuts"
+        case .agents: "Agents"
         }
     }
 
@@ -33,7 +34,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .notes: .notes
         case .reading: .read
         case .writing: .write
-        case .general, .perch, .models, .shortcuts: nil
+        case .general, .perch, .models, .shortcuts, .agents: nil
         }
     }
 
@@ -67,6 +68,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .shortcuts:
             ["Dictate", "Dictate hands-free", "Type the last dictation again", "New note", "Record a meeting", "Read aloud", "Summarize",
              "Fix writing", "Rephrase", "Fix the sentence at the cursor", "Open Library"]
+        case .agents: ["Let AI agents use Chirp", "MCP", "What agents can see", "Allowed agents", "Activity", "Set up an agent"]
         }
     }
 }
@@ -117,6 +119,7 @@ struct SettingsPage: View {
                     case .writing: WritingSettings()
                     case .models: ModelsSettings()
                     case .shortcuts: ShortcutsSettings()
+                    case .agents: AgentsSettings()
                     }
                 }
                 .settingsForm()

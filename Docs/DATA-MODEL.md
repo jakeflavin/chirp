@@ -321,10 +321,12 @@ Everything is under the user's account. Nothing is sent off the Mac.
 | `~/.cache/fluidaudio/Models/` | The reading voice |
 | `~/Library/Application Support/FluidAudio/Models/` | Speaker labelling and voice detection |
 | `~/Library/Logs/Chirp/chirp.log` | The log. Started again when it passes 1 MB |
+| `…/Chirp/agents.json` | Agents the person allowed (name, program, date) and the agents' activity list: agent, tool, counts and what Undo needs, kept 30 days. Never content |
+| `…/Chirp/agent.sock` | The MCP server's socket, while Settings › Agents is on |
 | `~/Library/Preferences/<bundle id>.plist` | `UserDefaults` preferences |
 
 A copy started with `--data-dir <folder>` keeps the database, `Audio`, `Documents` and the recording folders
-in that folder instead. Models, tools and preferences are shared with the installed app. A copy started with
+in that folder instead, as are `agents.json` and `agent.sock`. Models, tools and preferences are shared with the installed app. A copy started with
 `--ui-testing` and no `--data-dir` keeps its database in memory and its audio in a temporary folder.
 
 ## What is stored, and what never is

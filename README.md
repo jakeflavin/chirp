@@ -53,6 +53,10 @@ Chirp is a free, open-source Mac app for your own words. It lives in a small bar
 
 **Updates:** Chirp checks for updates itself. To try new features early, turn on **Settings › General › Updates › Get beta versions**. Beta versions have a beta icon and are marked in the app.
 
+## Use Chirp from AI agents
+
+Turn on **Settings › Agents** and AI agents on your Mac, such as Claude Code, can search your meetings, notes and documents, transcribe and summarize files with Chirp's own models, add notes, and, if you allow it each time, record or read aloud. Settings › Agents has the line to add Chirp to your agent. Each agent asks once on the perch, and you choose what kinds of items they can see. An agent may send what it reads to its own AI service, so it's off until you turn it on.
+
 ## Privacy
 
 Everything runs on your Mac. Chirp only uses the network to download its models and tools, to check for updates, and when you open a link yourself. [Docs/PRIVACY.md](Docs/PRIVACY.md) lists every network call and every permission, and why it's needed.

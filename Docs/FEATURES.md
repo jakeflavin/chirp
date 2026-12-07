@@ -266,8 +266,32 @@ right Option + O. Debug hooks: `open-main`, `close-main`, `section`, `open-item`
 A page of the Library window, not a separate window (`Shell/SettingsView.swift`). Tabs: General (Dock and
 menu bar, appearance, microphone, feature switches, permissions, onboarding again, Danger zone, version),
 Perch, Dictation, Meetings, Notes, Reading, Writing, Models (sizes, licences, language model size, link
-tool) and Shortcuts. A tab for a switched-off feature shows a note with a button back to the switches.
+tool), Shortcuts and Agents. A tab for a switched-off feature shows a note with a button back to the switches.
 Debug hooks: `settings`, `settings-tab`, `features`, `language-size`, `danger`, `dock`, `appearance`.
+
+## Agents
+
+AI agents on this Mac can use Chirp through its MCP server (Docs/ARCHITECTURE.md, Agents). Off until
+**Settings › Agents › Let AI agents use Chirp** is on.
+
+- **Setting up an agent:** Settings › Agents has a Copy button for Claude Code (`claude mcp add chirp -- …/chirp-mcp`)
+  and for other agents' MCP settings.
+- **The first time** an agent calls, the perch asks "<agent> wants to use Chirp. Allow?". Allowed agents are listed
+  in Settings and can be removed.
+- **What agents can see:** a switch for Meetings, Notes, Documents and Dictations (Dictations off by default).
+- **Tools:**
+  - Read: `search`, `list_items`, `get_item`, `get_transcript`, `list_folders`, `get_status`.
+  - Models: `transcribe_file`, `summarize`, `check_writing`, `rephrase`, `get_job`, `cancel_job`.
+  - Write: `create_note`, `append_to_note`, `file_item`, `add_dictionary_word`.
+  - Live: `start_recording`, `stop_recording`, `read_aloud`, `stop_reading`, `show_on_perch`.
+- **Each time:** starting a recording and reading aloud ask on the perch every time. No answer in a minute is
+  Don't Allow. Only the agent that started a recording can stop it.
+- **Undo:** every write is in the activity list with Undo. Notes an agent makes say "Made by <agent>" as their
+  source.
+- **Switched-off features** take their tools away.
+
+Files: `Agents/AgentCenter.swift`, `AgentTools.swift`, `AgentServer.swift`, `AgentsSettings.swift`,
+`MCPRelay/main.swift`, `ChirpCore/Agents/`. Debug hooks: `agents`, `agent-answer`, `agent-undo`, state `agents`.
 
 ## Onboarding
 

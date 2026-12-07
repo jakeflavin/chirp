@@ -93,8 +93,46 @@ not a model, and its calls are wrapped so a panic returns an error instead of en
 | `Onboarding/` | First-run window: a tour that also sets things up | `FirstRunWindow`, `OnboardingView`, `OnboardingStep` |
 | `Services/` | Shared services: models, permissions, audio capture, system audio tap, calendar, text insertion, screen reading, log, reset | `ModelCenter`, `Permissions`, `AudioRecorder`, `SystemAudioTap`, `CalendarReader`, `TextInserter`, `ScreenReader`, `Log`, `DangerZone` |
 | `Design/` | Colours, glass surfaces, the bird, Markdown rendering, Beta marks | `Theme`, `GlassSurface`, `Bird`, `MarkdownText` |
+| `Agents/` | The MCP server AI agents on this Mac use: the socket, the tools, approvals, the activity list, Settings › Agents | `AgentServer`, `AgentCenter`, `AgentsSettings` |
 
 See [FEATURES.md](FEATURES.md) for each feature's flow through these files.
+
+## Agents (MCP)
+
+AI agents on the same Mac (Claude Code, Claude Desktop, Cursor and others) use Chirp through a local MCP
+server, off until Settings › Agents turns it on.
+
+```
+agent ── stdio, one JSON-RPC message per line ──▶ Chirp.app/Contents/MacOS/chirp-mcp
+                                                   │ Unix socket <data folder>/agent.sock
+                                                   ▼
+                     Chirp app: AgentServer ─▶ MCPSession (ChirpCore) ─▶ AgentCenter.run ─▶ the controllers
+```
+
+- **`chirp-mcp`** (`MCPRelay/main.swift`, its own target, copied into `Contents/MacOS`) only passes lines. It
+  never opens the library or a model. Its first line to Chirp names the program that started it (for the
+  approval question). If the socket is missing and agents were switched on, it opens Chirp in the background
+  and waits up to 8 seconds; otherwise it answers every request with a message saying where to switch agents
+  on. `--data-dir` points it at a test copy's socket.
+- **The socket** exists only while agents are on. It is 0600 in a 0700 folder, and `AgentServer` checks each
+  connection's user with `getpeereid`. No network port. A Unix socket rather than XPC because Chirp is not
+  sandboxed, and a socket needs no launchd service.
+- **The protocol** is hand-written in `ChirpCore/Agents/` and unit-tested (`AgentTests`): `initialize` (2025-03-26,
+  2025-06-18, 2025-11-25), `server/discover` (2026-07-28), `ping`, `tools/list`, `tools/call`,
+  `notifications/progress` and `notifications/cancelled`. `AgentCatalog` lists every tool with its schema, the
+  features it needs (`tools/list` follows the feature switches at once) and whether it asks the person each time.
+- **A call** goes through `AgentCenter.run` on the main actor: the agent must have been allowed (asked once on
+  the perch, by name and program), live tools (recording, reading aloud) ask every time, then the tool runs
+  through the same controllers as the app's own screens (`AgentTools.swift`), and a line goes into the activity
+  list with counts only.
+- **What agents see** is limited by kind (meetings, notes, documents, dictations; `AgentAccess`). An item of a
+  kind not shared reads as not there.
+- **Long work** (transcribing, summarizing) is a job (`AgentJob`): answered in the call if it ends within
+  20 seconds, otherwise the call returns the job's id for `get_job`. Transcribing waits in `Jobs` like the
+  Library's Add; an agent's summary waits for the person's and is stopped by a new one of theirs
+  (`ReadController.summarizeForAgent`). Long text comes a page at a time (`AgentPaging`).
+- **Saved:** the switch and the kinds in `UserDefaults` (`agents.on`, `agents.share.<kind>`); allowed agents and
+  the activity list (30 days, counts only, with what Undo needs) in `agents.json` in the data folder.
 
 ## Process model
 
