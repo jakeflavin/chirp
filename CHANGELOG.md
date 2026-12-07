@@ -4,6 +4,11 @@ All notable changes to Chirp. Versions follow [Semantic Versioning](https://semv
 
 ## [Unreleased]
 
+## [0.3.1]
+
+- Fixed: with the extra actions after More clicked open, the perch stayed too wide while dictating, with a long empty gap.
+- Fixed: the close button on the read-aloud bar was cut off when Summarize is on.
+
 ## [0.3.0]
 
 - **Notes:** New Note opens with the keyboard in the note and starts listening at once. Words appear as you pause, typing takes over, and the shortcut again or Escape saves it.
