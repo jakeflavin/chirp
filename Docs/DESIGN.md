@@ -105,8 +105,9 @@ last one off.
    (title, grey detail, taller/shorter, close), a body, a foot row of next actions (the main one first, `esc`
    at the far end), then the bar with the action in use tinted. A handle pulls it taller; the height is
    remembered per kind.
-4. **Saying something.** A status, an error or the call offer is a bubble from the bird. The perch never
-   changes shape for it.
+4. **Saying something.** A status, an error, the call offer or an agent's question ("Claude Code wants to use
+   Chirp. Allow?", with Allow and Don't Allow) is a bubble from the bird. The perch never changes shape for it.
+   A question waits like the call offer, ahead of it, until it is answered or a minute passes (Don't Allow).
 
 | Content | Opens for |
 |---|---|

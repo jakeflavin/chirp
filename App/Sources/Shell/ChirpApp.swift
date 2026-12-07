@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var models: ModelCenter?
     @MainActor static var dictation: DictationController?
     @MainActor static var perch: PerchController?
+    @MainActor static var search: SearchController?
     /// Opens Settings, which is a page of the Library window. There is no Settings window of its own.
     @MainActor static var openSettings: (() -> Void)?
     /// Opens the main window (set by the window itself, so it also works after the window was closed).
@@ -231,7 +232,11 @@ struct ChirpApp: App {
         // opens the Settings page of the Library window; there is no separate Settings window.
         _menu = State(initialValue: MenuBarModel(
             app: app, dictation: dictation, recorder: recorder, reader: reader, perch: perch, underlines: underlines))
-        _search = State(initialValue: SearchController(app: app, models: models))
+        let search = SearchController(app: app, models: models)
+        _search = State(initialValue: search)
+        AppDelegate.search = search
+        // Agents (Settings › Agents): the MCP server starts listening if it was left on.
+        AgentCenter.shared.start(app: app)
         // Test links for looking at the window: open it, and pick a Settings tab.
         // Opens the window without bringing Chirp in front of the app being used.
         LinkHandler.commands["open-main"] = { _ in AppDelegate.openMain?() }

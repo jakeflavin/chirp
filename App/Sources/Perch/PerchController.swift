@@ -691,16 +691,40 @@ final class PerchController {
                 id: notice.id.uuidString, lead: nil, text: notice.text, isError: notice.isError,
                 buttons: notice.actionTitle.map { [$0] } ?? [], passes: true)
         }
+        if let question = agentQuestion {
+            return Saying(id: "agent-" + question.id.uuidString, lead: question.lead, text: question.text, isError: false, buttons: ["Allow", "Don’t Allow"], passes: false)
+        }
         if let offer = detector.currentOffer {
             return Saying(id: "offer-" + offer.id, lead: offer.title, text: "Take notes?", isError: false, buttons: ["Record", "Not now"], passes: false)
         }
         return nil
     }
 
+    /// A question from Agents (Settings › Agents): may this agent use Chirp, or do this now. It waits like
+    /// a call offer, until one of its buttons is pressed or Agents takes it back.
+    struct AgentQuestion: Equatable {
+        var id = UUID()
+        /// The agent's name and the app it runs in.
+        var lead: String
+        var text: String
+    }
+
+    /// The agent question being asked, if any. Set and cleared by `AgentCenter`.
+    var agentQuestion: AgentQuestion? {
+        didSet { if agentQuestion != nil { revealUntil = max(revealUntil, Date().addingTimeInterval(60)) } }
+    }
+    /// Told the answer: true for Allow.
+    var agentAnswer: ((Bool) -> Void)?
+
     /// One of the bubble's buttons was pressed, counted from the first.
     func pressSayingButton(_ index: Int) {
         if notice != nil {
             runNoticeAction()
+        } else if agentQuestion != nil {
+            let answer = agentAnswer
+            agentQuestion = nil
+            agentAnswer = nil
+            answer?(index == 0)
         } else if detector.currentOffer != nil {
             // The same two answers the offer has always had.
             if index == 0 { detector.acceptOffer() } else { detector.declineOffer() }

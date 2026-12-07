@@ -71,6 +71,7 @@ ONLY=read Scripts/e2e.sh                         # one section
 CHECK_WAIT=20 Scripts/e2e.sh                     # a slower Mac: each check waits up to 20 s (default 10)
 CHIRP_LOCK=<folder> Scripts/e2e.sh               # hold this folder as a lock for the run, so heavy jobs take turns
 SKIP_LLM=1 Scripts/e2e.sh                        # leave out the summaries section
+ONLY=agents Scripts/e2e.sh                       # the MCP server, through chirp-mcp (needs Node for Scripts/mcp-check.mjs)
 ```
 
 What it does:

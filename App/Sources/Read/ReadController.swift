@@ -694,6 +694,11 @@ final class ReadController {
         guard Features.on(.summarize), let doc = item, !summarizing else { return }
         pause()
         summarizing = true
+        // The person's own summary goes first: an agent's that is being written stops, and its job says so.
+        if let agent = agentSummary {
+            agent.cancel()
+            _ = try? await agent.value
+        }
         // The language model is called once for every part; it must not be put away part-way to make
         // room for the voice (the summary then stopped with nothing written). Meeting notes do the same.
         models.beginUse(.language)
@@ -730,6 +735,28 @@ final class ReadController {
             app.report(error, doing: "summarize this document")
         }
     }
+
+    /// A summary an agent asked for, written by the same steps as the reader's but never shown in it. Only
+    /// one summary is written at a time, and the person's own goes first: this waits while one of theirs is
+    /// being written, and one of theirs started meanwhile stops this one (`summarize()` cancels it).
+    func summarizeForAgent(_ text: String, progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
+        guard Features.on(.summarize) else { throw FeatureSwitchedOff() }
+        while summarizing || agentSummary != nil {
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        let task = Task { @MainActor [weak self] () throws -> String in
+            guard let self else { throw CancellationError() }
+            self.models.beginUse(.language)
+            defer { self.models.endUse(.language) }
+            return try await self.writeSummary(of: text, prompts: try Prompts(engine: self.app.engine), quiet: true, progress: progress)
+        }
+        agentSummary = task
+        defer { agentSummary = nil }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+
+    /// The agent's summary being written, so the person's own can stop it and go first.
+    private var agentSummary: Task<String, Error>?
 
     /// What one step of a summary cost, for the log. Never the words themselves.
     private struct SummaryTally {
@@ -768,7 +795,7 @@ final class ReadController {
     /// section before it are ready (`summaryDraft`). The parts are written a batch at a time in one pass of the model
     /// (`LanguageModel.runBatch`), and checked a round at a time before they are shown, the first round being one part so
     /// the first section is there while the overview is read, each later round as big again as the ones before it.
-    private func writeSummary(of text: String, prompts: Prompts) async throws -> String {
+    private func writeSummary(of text: String, prompts: Prompts, quiet: Bool = false, progress: (@MainActor (Int, Int) -> Void)? = nil) async throws -> String {
         let started = Date()
         let plan = SummaryPlan.make(for: text)
         // Said before the work, so a summary that is cancelled or never ends still shows what it was given.
@@ -791,7 +818,8 @@ final class ReadController {
         func show() {
             // The sections that are ready, in order, up to the first that is not: never a later one before an earlier one.
             while shown < finished.count, finished[shown] != nil { shown += 1 }
-            guard plan.sectioned, shown != drafted else { return }
+            // A summary for an agent is not shown in the reader.
+            guard !quiet, plan.sectioned, shown != drafted else { return }
             drafted = shown
             summaryDraft = SummaryNotes.compose(sentence: "", sections: Self.assemble(parts, finished, upTo: shown))
             Log.write("summary", String(format: "shown: %d of %d parts at %.1f s", shown, parts.count, Date().timeIntervalSince(started)))
@@ -820,7 +848,7 @@ final class ReadController {
                 // Summarize switched off since the last part: the summary stops here. Cancelled between batches.
                 guard Features.on(.summarize) else { throw FeatureSwitchedOff() }
                 try Task.checkCancellation()
-                summaryProgress = parts.count > 1 ? (group.last! + 1, parts.count) : nil
+                if quiet { progress?(group.last! + 1, parts.count) } else { summaryProgress = parts.count > 1 ? (group.last! + 1, parts.count) : nil }
                 // Before every model step: keeps the model from being put away during a long document, and loads it again
                 // if another model (the checker) took its place.
                 let loadBegan = Date()

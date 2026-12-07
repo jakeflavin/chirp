@@ -1147,7 +1147,10 @@ final class DictationController {
     /// `title` and `source` are for sound fetched from a link (`LinkImporter`).
     @discardableResult
     /// `job` is the place a link already holds in the line of jobs; a file takes its own here.
-    func transcribe(file url: URL, title: String? = nil, source: String? = nil, job held: Int? = nil) async -> Bool {
+    func transcribe(
+        file url: URL, title: String? = nil, source: String? = nil, job held: Int? = nil,
+        onStep: (@MainActor (String) -> Void)? = nil, onSaved: (@MainActor (Int64) -> Void)? = nil
+    ) async -> Bool {
         guard Features.shared.set.records else { return false }
         // One job at a time: behind another file or link, or a meeting's notes, this one waits and says
         // what for. Nothing is refused. (A second import asked for while one waits is the one case that is.)
@@ -1181,7 +1184,10 @@ final class DictationController {
             if let recorder = PerchController.shared?.recorder {
                 guard let imported = try await recorder.importAudio(
                     url, title: title, source: source, stopped: { [weak self] in self?.importStopped ?? false },
-                    step: { [weak self] in if self?.importStopped == false { self?.importLine = $0 } })
+                    step: { [weak self] in
+                        if self?.importStopped == false { self?.importLine = $0 }
+                        onStep?($0)
+                    })
                 else {
                     app.banner = "No speech was found in \(title ?? url.lastPathComponent)."
                     return false
@@ -1191,6 +1197,7 @@ final class DictationController {
                 TranscribedDocument.file(imported.id, link: source, file: url, in: library)
                 historyVersion += 1
                 app.libraryVersion += 1
+                onSaved?(imported.id)
                 return true
             }
             try await models.ensure(.transcription)
@@ -1208,6 +1215,7 @@ final class DictationController {
                 try library.replaceSegments(
                     itemID: id, with: [TranscriptSegment(itemID: id, speaker: "Speaker 1", start: 0, end: max(transcript.duration, 1), text: text)])
                 TranscribedDocument.file(id, link: source, file: url, in: library)
+                onSaved?(id)
             }
             historyVersion += 1
             app.libraryVersion += 1

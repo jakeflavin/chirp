@@ -53,6 +53,8 @@ for item in $sparkle/XPCServices/Installer.xpc $sparkle/XPCServices/Downloader.x
   if [[ -e $item ]]; then $sign --preserve-metadata=entitlements $item; fi
 done
 $sign $app/Contents/Frameworks/Sparkle.framework
+# The relay AI agents start sits beside the app's own executable.
+[[ -e $app/Contents/MacOS/chirp-mcp ]] && $sign $app/Contents/MacOS/chirp-mcp
 $sign --preserve-metadata=entitlements,requirements,flags $app
 codesign --verify --deep --strict $app
 /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' $app/Contents/Info.plist | grep -q . || { echo "The update key is missing from the build."; exit 1; }

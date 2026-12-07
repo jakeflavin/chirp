@@ -4,6 +4,10 @@ All notable changes to Chirp. Versions follow [Semantic Versioning](https://semv
 
 ## [Unreleased]
 
+## [0.4.0-beta.1]
+
+- **Agents:** AI agents on your Mac, such as Claude Code, can use Chirp through its MCP server: search and read meetings, notes and documents, transcribe and summarize files, check writing, add notes, and record or read aloud when you allow it. Off until you turn on Settings › Agents. Each agent asks once on the perch, you choose what they can see, and the activity list has Undo for anything they wrote.
+
 ## [0.3.2]
 
 - Signed with a Developer ID and notarized by Apple, so macOS opens Chirp without the Open Anyway step. macOS may ask once more for the microphone and Accessibility.

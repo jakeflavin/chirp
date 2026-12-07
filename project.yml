@@ -40,6 +40,11 @@ targets:
       - package: ChirpML
       - package: KeyboardShortcuts
       - package: Sparkle
+      # The relay AI agents start (MCPRelay/main.swift), next to the app in Contents/MacOS.
+      - target: chirp-mcp
+        embed: true
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jakeflavin.chirp
@@ -83,6 +88,16 @@ targets:
           - UTTypeIdentifier: com.jakeflavin.chirp.library-item
             UTTypeDescription: Chirp Library item
             UTTypeConformsTo: [public.data]
+  chirp-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: MCPRelay
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jakeflavin.chirp.mcp
+        PRODUCT_NAME: chirp-mcp
+        SKIP_INSTALL: YES
   ChirpUITests:
     type: bundle.ui-testing
     platform: macOS
