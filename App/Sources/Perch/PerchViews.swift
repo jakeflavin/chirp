@@ -106,10 +106,11 @@ enum PerchStyle {
         return start + (length + gap) * CGFloat(max(extendedCount, 0)) + dotsLength(tall: tall, upright: upright) / 2
     }
 
-    /// How long the bar with its actions is (and the extended area, while it is open).
-    static func barLength(tall: Bool, upright: Bool, count: Int = actionCount) -> CGFloat {
+    /// How long the bar with its actions is (and the extended area, while it is open and `extended` is
+    /// true).
+    static func barLength(tall: Bool, upright: Bool, count: Int = actionCount, extended: Bool = true) -> CGFloat {
         let more = itemCentre(count, tall: tall, upright: upright, count: count) + moreLength(tall: tall, upright: upright) / 2
-        guard extendedCount >= 0, count == actionCount else { return more + inset(tall: tall, upright: upright) }
+        guard extended, extendedCount >= 0, count == actionCount else { return more + inset(tall: tall, upright: upright) }
         let area = gap + areaGap * 3 + (itemLength(tall: tall, upright: upright) + gap) * CGFloat(extendedCount) + dotsLength(tall: tall, upright: upright) + areaGap
         return more + area + inset(tall: tall, upright: upright)
     }
@@ -136,18 +137,21 @@ enum PerchStyle {
     static func bubbleRadius(oneLine: Bool) -> CGFloat { oneLine ? 17 : 16 }
 
     /// The resting perch's footprint: the plain bar with its actions, lying flat or standing upright.
-    /// Every busy state is given exactly this box, so starting or ending one never changes the perch's
+    /// Every busy state is given at least this box, so starting or ending one never changes the perch's
     /// size, corner or place. Only pointing at it, showing something, a line of words and tucking do.
     static func restSize(upright: Bool) -> CGSize {
         let length = barLength(tall: false, upright: upright)
         return upright ? CGSize(width: barHeight, height: length) : CGSize(width: length, height: barHeight)
     }
 
-    /// The box every busy state is given: the resting bar with all five actions, which is what the busy
-    /// bars are laid out for (six slots after the bird). With every feature on this is the resting bar
-    /// itself; with some switched off the bar is shorter at rest and comes out to this while busy.
+    /// The box every busy state is given at least: the resting bar with all five actions, which is what
+    /// the busy bars are laid out for (six slots after the bird). With every feature on this is the
+    /// resting bar itself; with some switched off the bar is shorter at rest and comes out to this while
+    /// busy. The extended area is never counted: it is drawn only at rest, and the bar row does not redraw
+    /// when it closes, so counting it left a busy bar wide with an empty middle. A busy bar whose controls
+    /// need more room than this (reading aloud with Summarize) grows to fit them rather than cut one off.
     static func busySize(upright: Bool) -> CGSize {
-        let length = barLength(tall: false, upright: upright, count: 5)
+        let length = barLength(tall: false, upright: upright, count: 5, extended: false)
         return upright ? CGSize(width: barHeight, height: length) : CGSize(width: length, height: barHeight)
     }
 
@@ -993,9 +997,10 @@ private struct PerchBarRow: View {
                 // The ends of the bar; across it, everything is centred in the bar's thickness.
                 .padding(upright ? .vertical : .horizontal, PerchStyle.inset(tall: tall, upright: upright))
                 .frame(
-                    width: upright ? (tall ? PerchStyle.tallColumn : PerchStyle.barHeight) : boxed && !grown ? rest.width : nil,
+                    width: upright ? (tall ? PerchStyle.tallColumn : PerchStyle.barHeight) : nil,
                     height: upright ? (boxed ? rest.height : nil) : tall ? PerchStyle.tallBarHeight : boxed ? rest.height : nil,
                     alignment: upright ? .top : .leading)
+                .modifier(AtLeastWide(width: !upright && boxed && !grown ? rest.width : nil))
                 .frame(minHeight: upright ? nil : PerchStyle.barHeight)
                 .frame(maxWidth: grown ? .infinity : nil, alignment: .leading)
             }
@@ -1006,6 +1011,36 @@ private struct PerchBarRow: View {
                 .onChanged { _ in perch.dragMoved() }
                 .onEnded { _ in perch.dragEnded() }
         )
+    }
+}
+
+/// Lying flat, a busy bar is given the resting bar's width, or more when its controls need more, so
+/// it keeps the perch's size where it can and never cuts off its last control.
+private struct AtLeastWide: ViewModifier {
+    let width: CGFloat?
+
+    func body(content: Content) -> some View {
+        AtLeastWidth(width: width ?? 0) { content }
+    }
+}
+
+/// Proposes `width` to its view, or the view's own ideal width when that is wider. With a width of 0
+/// it passes the proposal on unchanged.
+private struct AtLeastWidth: SwiftUI.Layout {
+    var width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let view = subviews.first else { return .zero }
+        guard width > 0 else { return view.sizeThatFits(proposal) }
+        let wide = max(width, view.sizeThatFits(.unspecified).width)
+        let size = view.sizeThatFits(ProposedViewSize(width: wide, height: proposal.height))
+        return CGSize(width: max(wide, size.width), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let view = subviews.first else { return }
+        let offered = width > 0 ? ProposedViewSize(width: bounds.width, height: bounds.height) : proposal
+        view.place(at: bounds.origin, anchor: .topLeading, proposal: offered)
     }
 }
 
