@@ -62,15 +62,15 @@ The matching public key is `SPARKLE_PUBLIC_KEY` in `Config/Base.xcconfig`, which
 If CI is down, run the same script on a Mac with the Developer ID certificate in its keychain and the Sparkle key in its keychain (`generate_keys --account chirp` puts it there):
 
 ```bash
-xcrun notarytool store-credentials chirp-notary   # once
-APPLE_TEAM_ID=… NOTARY_PROFILE=chirp-notary Scripts/release.sh v0.3.0
+xcrun notarytool store-credentials notary   # once
+APPLE_TEAM_ID=… NOTARY_PROFILE=notary Scripts/release.sh v0.3.2
 ```
 
 Then create the release by hand with `build/release/Chirp.dmg` and `build/release/sparkle.json` attached (`gh release create`), and run the Site workflow from the Actions tab.
 
-## Before the Developer ID certificate exists
+## Without the Developer ID certificate
 
 `SIGN_IDENTITY="Apple Development" Scripts/release.sh <tag>` makes a build signed with a development certificate and
 not notarized. macOS blocks its first open: people click **Open Anyway** in System Settings › Privacy & Security once.
 Permissions survive updates because the signing team stays the same. Updates still check the Sparkle signature.
-Once the Developer ID exists, the next release is notarized and reaches everyone through the updater.
+Releases up to 0.3.1 were made this way; from 0.3.2 on they are notarized.

@@ -4,7 +4,7 @@
 
 | File | What |
 |---|---|
-| `settings.py` | Window 660 × 420 pt, icons 128 pt. Chirp centred at (170, 200), Applications at (490, 200). No toolbar, sidebar, status bar or path bar, and the `.app` extension hidden |
+| `settings.py` | Window 660 × 420 pt, icons 128 pt. Chirp centred at (170, 200), Applications at (490, 200). No toolbar, sidebar, status bar or path bar. The `.app` extension is not hidden: hiding it adds an extended attribute that fails strict signature checks |
 | `background.tiff` | The background at 1× (660 × 420) and 2× (1320 × 840), joined with `tiffutil -cathidpicheck` |
 | `background.svg` | Its source |
 | `VolumeIcon.icns` | The icon of the mounted disk, 16 to 1024 px |
