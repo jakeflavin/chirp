@@ -543,6 +543,9 @@ final class UnderlineController {
         }
         if value != text {
             busy = true
+            // Detailed log: an editor that only keeps the lines on screen changes its text as it scrolls,
+            // which looks like typing. The sizes tell the two apart afterwards.
+            Log.detail("write", "underlines: the field's text changed (\(text.utf16.count) → \(value.utf16.count) units)\(hiddenForScroll ? " while hidden for scrolling" : "")\(Date().timeIntervalSince(lastWheel) < 1 ? ", within 1 s of the wheel" : "")")
             // The same field, edited. The underlines that the edit did not touch stay under their words;
             // the check runs again once typing pauses.
             issues = Proofreading.carry(issues, from: text, to: value)
@@ -563,6 +566,7 @@ final class UnderlineController {
             let quoted = TextInserter.usesTextMarkers(focused) ? Self.quotedRanges(in: focused, text: value) : []
             issues = quoted.isEmpty ? found : found.filter { issue in !quoted.contains { NSIntersectionRange($0, issue.range).length > 0 } }
             needsCheck = false
+            logCheck(found: found.count, in: value)
             layout(in: focused)
             if GrammarChecker.deepEnabled, GrammarChecker.deepInOtherApps {
                 // Look deeper in the background; if that finds more, check this text again to show it.
@@ -577,6 +581,7 @@ final class UnderlineController {
         } else if hiddenForScroll {
             guard Date() >= settleAt else { return }
             hiddenForScroll = false
+            Log.detail("write", "underlines: scrolling settled, measuring again")
             layout(in: focused)
         } else if moved(focused) {
             // Same text, but it moved (a window drag or resize): measure again.
@@ -613,11 +618,32 @@ final class UnderlineController {
         return Self.bounds(of: first.range, in: element) != anchor
     }
 
+    /// When the wheel last moved, for the detailed log.
+    private var lastWheel = Date.distantPast
+    /// The last layout line written to the detailed log, so the same result is not written over and over.
+    private var lastLayoutLine = ""
+
+    /// Detailed log: what a check found, by rule. With the words switch on, each suggestion with the sentence
+    /// it is in, so the suggestion can be judged in context.
+    private func logCheck(found: Int, in value: String) {
+        guard Log.detailed else { return }
+        let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
+        let rules = Dictionary(grouping: issues, by: { "\($0.category.rawValue)/\($0.rule)" }).map { "\($0.key)×\($0.value.count)" }.sorted().joined(separator: ", ")
+        Log.detail("write", "check: \(value.utf16.count) units in \(app), \(found) found, \(issues.count) kept\(rules.isEmpty ? "" : ": " + rules)")
+        guard Log.words else { return }
+        for issue in issues.prefix(60) {
+            let fixes = issue.suggestions.prefix(3).map { "\($0.kind.rawValue) “\($0.text)”" }.joined(separator: " | ")
+            Log.words("write", "suggestion in \(app) [\(issue.category.rawValue)/\(issue.rule)] flagged “\(issue.flagged(in: value))” → \(fixes.isEmpty ? "(no fix)" : fixes); says: \(issue.message); sentence: \(Log.sentence(around: issue.range, in: value))")
+        }
+    }
+
     /// The wheel moved: hide the underlines, and measure again shortly after the last movement.
     private func scrolled() {
+        if hiddenForScroll || !underlines.isEmpty { lastWheel = Date() }
         guard !underlines.isEmpty || hiddenForScroll else { return }
         if !hiddenForScroll {
             hiddenForScroll = true
+            Log.detail("write", "underlines: hidden for scrolling (\(underlines.count) drawn)")
             overlay.show([])
             underlines = []
             birds = []
@@ -725,6 +751,16 @@ final class UnderlineController {
         if underlines != result { underlines = result }
         if shown != listed { shown = listed }
         overlay.show(result, birds: result.isEmpty ? [] : marks)
+        if Log.detailed {
+            let how = runs.map { "text pieces (\($0.count), \($0.filter(\.code).count) code)" } ?? "the field's own positions"
+            let clip = window.map { "\(Int($0.width))×\(Int($0.height))" } ?? "none"
+            let line = "layout: \(issues.count) issues, \(measured) measured, \(placed) placed, \(invalid) unusable, \(left.count) left out (off screen or code), \(result.count) underlines drawn; by \(how); visible range \(visible == nil ? "not reported" : "reported"); clip \(clip), field \(fieldFrame.map { "\(Int($0.width))×\(Int($0.height))" } ?? "unknown")\(hiddenForScroll ? "; drawn while hidden for scrolling" : "")"
+            // The time is left out of the comparison, so a steady screen writes one line.
+            if line != lastLayoutLine {
+                lastLayoutLine = line
+                Log.detail("write", line + String(format: "; %.0f ms", Date().timeIntervalSince(began) * 1000))
+            }
+        }
     }
 
     /// The bird for the sentence at the cursor: the sentence the cursor is in or has just finished,
@@ -996,17 +1032,22 @@ final class UnderlineController {
                 text = live
             }
             Log.write("write", "underlines: applied a fix (\(issue.rule))")
+            Log.words("write", "fix applied [\(issue.rule)] “\(current.flagged(in: live))” → \(fix.kind.rawValue) “\(fix.text)”; sentence: \(Log.sentence(around: current.range, in: live))")
             FixTally.add()
             CorrectionTally.note(current, fix: fix, wrong: current.flagged(in: live), engine: engine)
             rewrite(to: Proofreading.apply(fix, to: current, in: live).text, dropping: current)
         case .dismiss:
+            Log.detail("write", "underlines: a suggestion was dismissed (\(issue.category.rawValue)/\(issue.rule))")
+            Log.words("write", "dismissed [\(issue.rule)] “\(issue.flagged(in: text))”; sentence: \(Log.sentence(around: issue.range, in: text))")
             try? engine.dismiss(ruleKey: issue.rule, text: issue.flagged(in: text))
             forget(issue)
         case .dismissRule:
+            Log.detail("write", "underlines: a rule was switched off (\(issue.category.rawValue)/\(issue.rule))")
             try? engine.dismiss(ruleKey: issue.rule, text: nil)
             issues.removeAll { $0.rule == issue.rule }
             forget(issue)
         case .addToDictionary:
+            Log.detail("write", "underlines: a word was added to the dictionary from a suggestion (\(issue.rule))")
             let word = issue.flagged(in: text)
             _ = try? engine.addWord(word)
             issues.removeAll { $0.category == .spelling && $0.flagged(in: text).caseInsensitiveCompare(word) == .orderedSame }
@@ -1370,6 +1411,14 @@ final class UnderlineController {
         var out: [TextRun] = []
         var cursor = 0
         var visited = 0
+        // For the detailed log: pieces whose text was not found from where the last one ended, and pieces
+        // found only after a gap (text in between that no piece showed, or a match on a later copy).
+        var unmatched = 0
+        var jumps = 0
+        var skipped = 0
+        defer {
+            Log.detail("write", "text pieces: \(out.count) matched, \(unmatched) not found in the field's text, \(jumps) after a gap (\(skipped) units skipped), \(visited) elements looked at\(visited >= 4000 ? " (the limit)" : ""); field \(whole.length) units, pieces cover \(out.reduce(0) { $0 + $1.range.length })")
+        }
         func walk(_ e: AXUIElement, _ depth: Int, _ inCode: Bool) {
             visited += 1
             guard visited < 4000, depth < 14 else { return }
@@ -1383,8 +1432,15 @@ final class UnderlineController {
             {
                 let found = whole.range(of: value, options: [], range: NSRange(location: cursor, length: whole.length - cursor))
                 if found.location != NSNotFound {
+                    // More than a line break or two between pieces.
+                    if found.location - cursor > 2 {
+                        jumps += 1
+                        skipped += found.location - cursor
+                    }
                     out.append(TextRun(range: found, element: e, code: code || isMonospace(e, value)))
                     cursor = NSMaxRange(found)
+                } else {
+                    unmatched += 1
                 }
                 return
             }

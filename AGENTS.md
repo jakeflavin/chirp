@@ -15,7 +15,7 @@ A native Mac app (Swift, SwiftUI, AppKit) that helps with your own words: Dictat
 - **Never use Apple Intelligence or Apple's Foundation Models.** Chirp uses open models only ([Docs/MODELS.md](Docs/MODELS.md)).
 - **Never write content for the user.** Prompts fix, rephrase, shorten, join or summarize what the user gave.
 - **Never use SF Symbols.** Use Chirp's own icon set, `Image("chirp.name")` ([Docs/DESIGN.md](Docs/DESIGN.md)).
-- **Never log what the user said, typed, selected or read.** Log sizes, timings and outcomes only.
+- **Never log what the user said, typed, selected or read.** Log sizes, timings and outcomes only (`Log.write`, `Log.detail`). The one exception is `Log.words`, which writes to a separate file only while the user has switched on "Include the words being checked" ([Docs/PRIVACY.md](Docs/PRIVACY.md), The log).
 - **Never commit personal data, keys, signing settings or machine paths.** `Config/Local.xcconfig` is ignored for a reason.
 - **Never let a switched-off feature do anything** ([Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md#feature-switches)).
 

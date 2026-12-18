@@ -262,6 +262,12 @@ struct ChirpApp: App {
             if (q["show"] == "1") != app.sidebarVisible { app.toggleSidebar() }
         }
         LinkHandler.commands["dock"] = { q in DockPresence.shown = q["show"] != "0" }
+        // `log?detailed=0|1&words=0|1`: the two logging switches, set the way Settings sets them.
+        LinkHandler.commands["log"] = { q in
+            if let d = q["detailed"] { Log.detailed = d == "1" }
+            if let w = q["words"] { Log.words = w == "1" }
+        }
+        LinkHandler.stateProviders["log"] = { ["detailed": Log.detailed, "words": Log.words, "file": Log.url.path, "wordsFile": Log.wordsURL.path] as [String: Any] }
         // `menu-bar?show=0|1`: the "Show Chirp in the menu bar" switch, set the way Settings sets it.
         LinkHandler.commands["menu-bar"] = { q in UserDefaults.standard.set(q["show"] != "0", forKey: DockPresence.menuBarKey) }
         LinkHandler.stateProviders["library"] = {

@@ -329,8 +329,8 @@ final class ReadController {
     var isReadingSelection: Bool { item != nil && item?.id == nil }
 
     /// Stops, and puts away text that was only being read once.
-    func dismiss() {
-        stop()
+    func dismiss(by: String = #function, file: String = #fileID, line: Int = #line) {
+        stop(by: "dismiss, from \(by)", file: file, line: line)
         if isReadingSelection { close() }
     }
 
@@ -399,7 +399,9 @@ final class ReadController {
     }
 
     /// Holds the audio where it is and saves the place. The reading loop stays alive so play can carry on.
-    func pause() {
+    func pause(by: String = #function, file: String = #fileID, line: Int = #line) {
+        // Why reading paused is always written: a pause nobody asked for is otherwise invisible afterwards.
+        if isPlaying { Log.write("read", "paused at sentence \(index) of \(sentences.count) (asked by \(by), \(file):\(line))") }
         player.pause()
         isPlaying = false
         ticker?.cancel()
@@ -409,7 +411,9 @@ final class ReadController {
 
     /// Ends reading altogether: the audio, the reading loop and the floating player. The document stays
     /// open and its place is saved.
-    func stop() {
+    func stop(by: String = #function, file: String = #fileID, line: Int = #line) {
+        // Why reading stopped is always written, with who asked: the perch's ×, a shortcut, a switch, another feature.
+        if isPlaying || playTask != nil { Log.write("read", "stopped at sentence \(index) of \(sentences.count) (asked by \(by), \(file):\(line))") }
         prefetcher?.cancel()
         playTask?.cancel()
         playTask = nil
@@ -501,7 +505,7 @@ final class ReadController {
                 if exportProgress == nil { fullSpeed.end() }
                 app.mood = .idle
                 savePosition()
-                Log.write("read", "reached the end")
+                Log.write("read", "reached the end (\(sentences.count) sentences, \(sentences.reduce(0) { $0 + $1.text.utf16.count }) units)")
                 if isReadingSelection { close() }
             }
         } catch is CancellationError {
@@ -514,7 +518,7 @@ final class ReadController {
             ticker?.cancel()
             if exportProgress == nil { fullSpeed.end() }
             app.mood = .idle
-            Log.write("read", "failed: \(error.localizedDescription)")
+            Log.write("read", "failed at sentence \(index) of \(sentences.count): \(error.localizedDescription) (\(type(of: error)); voice \(models.state(.voice)))")
             app.report(error, doing: "read aloud")
             Toast.show("Could not read aloud: \(error.localizedDescription)")
         }
@@ -551,6 +555,7 @@ final class ReadController {
         // have put its own there).
         defer { if pending[i] == task { pending[i] = nil } }
         let spoken = try await task.value
+        Log.words("read", "sentence \(i) spoken (voice \(voiceID), pace \(pace)): \(text)")
         lastSynthSeconds = (spoken.timing?.wallMs ?? 0) / 1000
         lastAudioSeconds = spoken.duration
         // Where the time went (the text work, then each stage of the voice model), so a slow first
@@ -1130,6 +1135,7 @@ final class ReadController {
         }
         if let link = found.link { imported.source = link }
         Log.write("read", "selection: \(imported.text.count) characters from \(front) (\(found.how)), found in \(Int(Date().timeIntervalSince(pressed) * 1000)) ms")
+        Log.words("read", "text gathered from \(front) (\(found.how)) starts: \(imported.text.prefix(200)) … ends: \(imported.text.suffix(200))")
         readOnce(imported)
         highlightedIndex = -1
         if let field = found.field {

@@ -18,7 +18,8 @@ keeps data. The first half is for people using Chirp; the last section is the ru
 - Window pictures kept during a recording, and the text read from them (Apple's Vision framework,
   on this Mac).
 - Search queries and the search index.
-- The log. It records sizes, timings and outcomes, never what was said, typed or selected.
+- The log. It records sizes, timings and outcomes, never what was said, typed or selected (unless you switch
+  on "Include the words being checked"; see The log below).
 
 No model is sent your data. Models are downloaded to the Mac and run there.
 
@@ -85,6 +86,19 @@ Neither exists in the code yet. This table will be updated when they land.
 - Send analytics, usage counts, crash reports or device identifiers.
 - Call any language model or speech service in the cloud.
 
+## The log
+
+Chirp keeps a log on your Mac so a fault can be found afterwards. It is never sent anywhere.
+
+| File | What is in it | When |
+|---|---|---|
+| `~/Library/Logs/Chirp/chirp.log` (and up to three older files, 1 MB each) | Sizes, timings and outcomes: "3 found, 2 on screen", "reached the end". Never what was said, typed, selected or read | Always |
+| The same file, lines marked `·` | More of the same kind: how each underline was placed, the name of the rule behind each suggestion, why reading stopped, each scroll. Still no content | While **Settings › General › Detailed logging** is on |
+| `~/Library/Logs/Chirp/chirp-words.log` (up to 5 MB, and one older file) | **Your words:** the sentence around each writing suggestion with the suggestion, each sentence read aloud, each dictation before and after clean-up | Only while **Include the words being checked** is also on. Off by default. The file is deleted when you switch it off |
+
+Both switches are off until you turn them on. If you send a log to someone to look into a problem, the words
+file holds text from whatever you were writing; send it only if you mean to.
+
 ## Agents you allow
 
 Settings › Agents lets AI agents on this Mac (Claude Code, Claude Desktop and others) use Chirp through a
@@ -144,7 +158,8 @@ Notes:
 | Reading voice and word lists | `~/.cache/fluidaudio/Models/` |
 | Voice detection and speaker labelling | `~/Library/Application Support/FluidAudio/Models/` |
 | Preferences (feature switches, model choices, window and perch options) | `~/Library/Preferences/<bundle id>.plist` |
-| Log (no content; replaced when it passes 1 MB) | `~/Library/Logs/Chirp/chirp.log` |
+| Log (no content; the last four files of 1 MB each are kept) | `~/Library/Logs/Chirp/chirp.log` |
+| Your words, only while "Include the words being checked" is on | `~/Library/Logs/Chirp/chirp-words.log` |
 | Allowed agents and the agents' activity list (counts only) | `~/Library/Application Support/Chirp/agents.json` |
 | The agents' socket, only while Agents is on | `~/Library/Application Support/Chirp/agent.sock` |
 | Files being imported, link audio being transcribed | The system temporary folder (`chirp-import-*`), deleted when done or at next launch |
@@ -160,7 +175,8 @@ downloaded models and link tool). See `DataReset` and `DangerZone` for exactly w
   downloader, an update checker) and web views that load remote content.
 - Set a plain User-Agent with nothing about the Mac or its owner.
 - Never send user content off the Mac. No cloud models, analytics or crash reporting.
-- Never put content (what was said, typed, selected or read) in the log.
+- Never put content (what was said, typed, selected or read) in the log. `Log.write` and `Log.detail` take
+  sizes, timings, outcomes and rule names only. Content goes through `Log.words` and nowhere else.
 - A new permission needs a usage string in `project.yml`, a row in `PermissionRows`, and a row in the
   table above.
 - Pin downloads to a revision and check a size or hash where the source allows.

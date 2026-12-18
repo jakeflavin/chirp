@@ -53,7 +53,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general:
             ["Features", "Dictate", "Meetings", "Notes", "Read aloud", "Writing checks", "Summarize", "Show Chirp in the Dock", "Show Chirp in the menu bar", "Show the perch", "Open Chirp when you log in", "Light or dark", "Microphone",
-             "Permissions", "Check for updates automatically", "Get beta versions", "Check for updates", "Send feedback", "See onboarding again", "Show the log", "About Chirp", "Delete my library", "Reset Chirp completely"]
+             "Permissions", "Check for updates automatically", "Get beta versions", "Check for updates", "Send feedback", "See onboarding again", "Show the log", "Detailed logging", "Include the words being checked", "About Chirp", "Delete my library", "Reset Chirp completely"]
         case .perch: ["Show", "Position", "Move to bottom centre", "On the perch and in the extended area", "Customize Perch", "Reset sizes", "Tuck away in full screen"]
         case .dictation:
             ["Hold to talk", "Hands-free", "Keep dictations", "Keep the microphone ready", "Play a sound when dictation starts and stops", "Keep the audio of dictations",
@@ -208,6 +208,8 @@ extension SettingsSection where Footer == EmptyView {
 
 /// Where Chirp shows, light or dark, the microphone, what is kept, permissions and the version.
 struct GeneralSettings: View {
+    @State private var detailedLog = Log.detailed
+    @State private var logWords = Log.words
     @Environment(AppModel.self) private var app
     @Environment(DictationController.self) private var dictation
     @Environment(MeetingRecorder.self) private var recorder
@@ -314,20 +316,31 @@ struct GeneralSettings: View {
                     Text("See onboarding again")
                     Text("The tour and setup from the start. Nothing is reset")
                 }
-                // The log is for finding faults during the Beta; the row goes with the Beta flag.
-                if Beta.isOn {
-                    LabeledContent {
-                        Button("Show in Finder") { NSWorkspace.shared.open(Log.url.deletingLastPathComponent()) }
-                            .accessibilityLabel("Show the log in Finder")
-                            .accessibilityIdentifier("settings.log")
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("Show the log")
-                            BetaTag()
-                        }
-                        Text("Sizes, timings and outcomes. Never what was said or typed")
-                    }
+                // The log, for finding a fault: the file, and two switches that add to it while one is looked for.
+                LabeledContent {
+                    Button("Show in Finder") { NSWorkspace.shared.open(Log.url.deletingLastPathComponent()) }
+                        .accessibilityLabel("Show the log in Finder")
+                        .accessibilityIdentifier("settings.log")
+                } label: {
+                    Text("Show the log")
+                    Text("Sizes, timings and outcomes. Never what was said or typed")
                 }
+                Toggle(isOn: $detailedLog) {
+                    Text("Detailed logging")
+                    Text("Also records how underlines were placed, which rule made each suggestion, and why reading stopped. Turn it on while a problem is looked into")
+                }
+                .accessibilityIdentifier("settings.log.detailed")
+                .onChange(of: detailedLog) { _, on in
+                    Log.detailed = on
+                    if !on { logWords = false }
+                }
+                Toggle(isOn: $logWords) {
+                    Text("Include the words being checked")
+                    Text("Keeps the sentences Chirp checks, reads aloud and types, in a second file on this Mac. Deleted when you turn this off")
+                }
+                .accessibilityIdentifier("settings.log.words")
+                .disabled(!detailedLog)
+                .onChange(of: logWords) { _, on in if Log.words != on { Log.words = on } }
             }
             .id("help")
             SettingsSection("About Chirp") {

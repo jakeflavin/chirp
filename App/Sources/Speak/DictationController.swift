@@ -987,6 +987,9 @@ final class DictationController {
             }
             var text = try DictationPipeline(engine: app.engine).process(
                 raw, app: target == .frontApp ? AppKind(bundleID: context.bundleID) : .other)
+            Log.detail("speak", "clean-up: \(raw.count) characters heard, \(text.count) after clean-up\(raw == text ? " (unchanged)" : "")")
+            Log.words("speak", "dictation heard: \(raw)")
+            if raw != text { Log.words("speak", "dictation after clean-up: \(text)") }
 
             // A final "press enter" is an instruction, not words to type.
             var pressEnter = false
