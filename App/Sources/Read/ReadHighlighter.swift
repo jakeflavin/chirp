@@ -197,6 +197,8 @@ final class ReadHighlighter {
         guard let hit else {
             tally.notFound += 1
             Log.write("read", "marks: sentence \(index.map(String.init) ?? "?") was not found in the text it came from (\(wanted.count) characters)")
+            Log.detail("read", "marks: the text looked in is \((whole as NSString).length) units now, looking from \(start)")
+            Log.words("read", "marks: sentence not found: \(wanted)")
             return clear()
         }
         let found = hit.range
@@ -264,6 +266,11 @@ final class ReadHighlighter {
     /// Asks the other app to scroll so this part of the text shows, then draws the marks again.
     private func bringIntoView(_ range: NSRange) {
         guard let source else { return }
+        // Detailed log: which way the scroll was asked for, and whether the sentence was in view after it.
+        var how = "a text piece"
+        defer {
+            Log.detail("read", "follow: scrolled to a sentence at \(range.location)+\(range.length) by \(how); \(rects(for: range).isEmpty ? "still out of view straight after" : "in view straight after")")
+        }
         switch source {
         case .field(let element):
             // A text view scrolls when told which characters to show.
@@ -272,6 +279,7 @@ final class ReadHighlighter {
                 AXUIElementSetAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, value) == .success,
                 !rects(for: range).isEmpty
             {
+                how = "the field's visible range"
                 break
             }
             // A web editor scrolls a piece of its text into view when asked.
@@ -294,6 +302,7 @@ final class ReadHighlighter {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
             guard let self, self.sentence == range, self.rects(for: range).isEmpty else { return }
+            Log.detail("read", "follow: the sentence was still out of view after 250 ms, scrolling with the wheel")
             self.wheel(to: range, retry: true)
         }
     }

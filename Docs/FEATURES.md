@@ -267,7 +267,9 @@ A page of the Library window, not a separate window (`Shell/SettingsView.swift`)
 menu bar, appearance, microphone, feature switches, permissions, onboarding again, Danger zone, version),
 Perch, Dictation, Meetings, Notes, Reading, Writing, Models (sizes, licences, language model size, link
 tool), Shortcuts and Agents. A tab for a switched-off feature shows a note with a button back to the switches.
-Debug hooks: `settings`, `settings-tab`, `features`, `language-size`, `danger`, `dock`, `appearance`.
+General also has the log: Show the log, **Detailed logging** and **Include the words being checked**
+(`Services/Log.swift`, Docs/PRIVACY.md). Debug hooks: `settings`, `settings-tab`, `features`, `language-size`,
+`danger`, `dock`, `appearance`, `log`.
 
 ## Agents
 

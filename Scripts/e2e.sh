@@ -61,10 +61,10 @@ dictation_idle() { for i in $(seq 1 ${1:-120}); do state; [ "$(value "d['dictati
 check_file() { for i in $(seq 1 ${CHECK_WAIT:-10}); do [ -s "$2" ] && break; sleep 1; done; if [ -s "$2" ]; then pass=$((pass+1)); echo "ok    $1"; else fail=$((fail+1)); echo "FAIL  $1"; fi; }
 dictate() { cmd "dictate?target=${1:-inApp}${2}"; sleep 1.5; cmd stop; sleep 1; dictation_idle 120; }
 
-# ONLY=speak|record|notes|write|read|documents|remember|home|summaries|agents limits the run to one section.
+# ONLY=speak|record|notes|write|read|documents|remember|home|summaries|agents|logging limits the run to one section.
 case "$ONLY" in
-  ""|speak|record|notes|write|read|documents|remember|home|summaries|agents) ;;
-  *) echo "ONLY must be one of speak, record, notes, write, read, documents, remember, home, summaries, agents (got: $ONLY)"; exit 2 ;;
+  ""|speak|record|notes|write|read|documents|remember|home|summaries|agents|logging) ;;
+  *) echo "ONLY must be one of speak, record, notes, write, read, documents, remember, home, summaries, agents, logging (got: $ONLY)"; exit 2 ;;
 esac
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 
@@ -949,6 +949,30 @@ cmd "features?summarize=1"; sleep 1
 cmd "agents?on=0"; sleep 1
 mcp offagain '[["tools/list", {}]]'
 check "switched off again, nothing answers but the message" "'Settings › Agents' in open('$TMP/offagain.jsonl').read()"
+fi
+
+if want logging; then
+echo "== Logging: the folder comes back if it is removed; detailed lines and the words file follow their switches"
+LOGDIR=$TMP/logs/Chirp
+launch_env CHIRP_LOG=$LOGDIR/chirp.log -- --feed-audio $ROOT/Fixtures/dictation1.wav
+waitfor '"transcription" : "loaded' 120
+cmd "log?detailed=0&words=0"; sleep 1
+check_file "the log is written" "$LOGDIR/chirp.log"
+# What a cleaning app does: the whole folder goes while Chirp runs.
+mv $LOGDIR $TMP/logs/gone; sleep 1
+dictate
+check_file "with its folder removed, the log starts again" "$LOGDIR/chirp.log"
+check "nothing detailed and no words while both are off" "' · ' not in open('$LOGDIR/chirp.log').read() and not __import__('os').path.exists('$LOGDIR/chirp-words.log')"
+cmd "log?detailed=1"; sleep 1
+dictate
+check "detailed lines appear, still without the words" "'clean-up:' in open('$LOGDIR/chirp.log').read() and 'Friday' not in open('$LOGDIR/chirp.log').read() and not __import__('os').path.exists('$LOGDIR/chirp-words.log')"
+cmd "log?words=1"; sleep 1
+dictate
+check "with the words switch on, the dictation is in the words file and not in the log" "'Friday' in open('$LOGDIR/chirp-words.log').read() and 'Friday' not in open('$LOGDIR/chirp.log').read()"
+cmd "log?words=0"; sleep 2
+check "switching the words off deletes the file" "not __import__('os').path.exists('$LOGDIR/chirp-words.log') and d['log']['detailed'] and not d['log']['words']"
+cmd "log?words=1"; sleep 1; cmd "log?detailed=0"; sleep 2
+check "switching detailed logging off takes the words off with it" "not d['log']['words'] and not d['log']['detailed']"
 fi
 
 stop_running

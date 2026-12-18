@@ -29,6 +29,8 @@ derived=${DERIVED_DATA:-.dd-release}
 out=build/release
 rm -rf $out && mkdir -p $out
 
+# Chirp runs on Apple Silicon only (its models need it), so only that is built: an Intel half would never run,
+# and doubles the build's time and disk space.
 echo "==> Building Chirp $version ($build), channel: ${channel:-stable}"
 Scripts/bootstrap.sh
 # Start from clean products: an incremental build can keep an old copy of a nested tool with an old signature.
@@ -39,6 +41,7 @@ xcodebuild -project Chirp.xcodeproj -scheme Chirp -configuration Release \
   MARKETING_VERSION=$version CURRENT_PROJECT_VERSION=$build CHIRP_CHANNEL=$channel \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$identity" DEVELOPMENT_TEAM=$APPLE_TEAM_ID \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
   OTHER_CODE_SIGN_FLAGS="--timestamp${SIGNING_KEYCHAIN:+ --keychain $SIGNING_KEYCHAIN}" \
   build | grep -E "error:|warning: .*Sign|BUILD (SUCCEEDED|FAILED)" || true
 app=$derived/Build/Products/Release/Chirp.app
